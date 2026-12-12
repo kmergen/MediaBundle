@@ -4,6 +4,8 @@
      data-controller="media-upload"
      data-media-upload-max-files-value="{{ options.maxFiles }}"
      data-media-upload-max-file-size-value="{{ options.maxFileSize }}"
+     data-media-upload-max-image-size-value="{{ options.maxImageSize }}"
+     data-media-upload-image-quality-value="{{ options.imageQuality }}"
      data-media-upload-min-width-value="{{ options.minWidth }}"
      data-media-upload-min-height-value="{{ options.minHeight }}"
      data-media-upload-allowed-mime-types-value="{{ options.allowedMimeTypes|json_encode|e("html_attr") }}"
@@ -47,7 +49,7 @@
                             data-media-upload-target="input"
                             data-action="change->media-upload#onFileChange"
                             multiple
-                            accept="image/*"
+                            accept="image/*,.heic,.heif"
                             class="hidden">
               </div>
 

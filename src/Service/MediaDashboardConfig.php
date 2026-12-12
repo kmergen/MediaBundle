@@ -58,6 +58,10 @@ class MediaDashboardConfig
             'minWidth'      => 640,
             'minHeight'     => 480,
             'allowedMimeTypes'  => ['image/jpeg', 'image/png', 'image/webp'],
+            // Images are converted in the browser to a JPEG of at most this size (longest side, px)
+            // and quality before the upload; the result is the stored original.
+            'maxImageSize'  => 3000,
+            'imageQuality'  => 0.85,
             'autoSave'      => false,
             'compact' => false,
             'title' => $this->translator->trans('dashboard.title', [], 'KmMedia'),
@@ -99,6 +103,7 @@ class MediaDashboardConfig
             ),
             'errorFileSize' => $this->translator->trans('dashboard.error.file_size', [], 'KmMedia'),
             'errorFileType' => $this->translator->trans('dashboard.error.file_type', [], 'KmMedia'),
+            'errorUnsupportedFormat' => $this->translator->trans('dashboard.error.unsupported_format', [], 'KmMedia'),
             'errorMinResolution' => $this->translator->trans(
                 'dashboard.error.min_resolution',
                 ['width' => $settings['minWidth'], 'height' => $settings['minHeight']],

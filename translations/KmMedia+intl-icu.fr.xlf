@@ -35,6 +35,10 @@
                 <source>dashboard.error.file_type</source>
                 <target>Le type de fichier "{type}" n'est pas autorisé.</target>
             </trans-unit>
+            <trans-unit id="dashboard.error.unsupported_format">
+              <source>dashboard.error.unsupported_format</source>
+              <target>« {name} » : votre navigateur ne peut pas convertir ce format. Veuillez enregistrer la photo au format JPG et la téléverser à nouveau.</target>
+            </trans-unit>
             <trans-unit id="dashboard.error.upload_failed">
                 <source>dashboard.error.upload_failed</source>
                 <target>Échec du téléchargement de {name}</target>

@@ -34,6 +34,10 @@
                 <source>dashboard.error.file_type</source>
                 <target>Filtypen "{type}" er ikke tilladt.</target>
             </trans-unit>
+            <trans-unit id="dashboard.error.unsupported_format">
+              <source>dashboard.error.unsupported_format</source>
+              <target>"{name}": Din browser kan ikke konvertere dette format. Gem billedet som JPG, og upload det igen.</target>
+            </trans-unit>
             <trans-unit id="dashboard.error.upload_failed">
                 <source>dashboard.error.upload_failed</source>
                 <target>Fejl ved upload af {name}</target>

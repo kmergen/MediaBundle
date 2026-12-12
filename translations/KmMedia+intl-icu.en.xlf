@@ -37,6 +37,10 @@
                 <source>dashboard.error.file_type</source>
                 <target>File type "{type}" is not allowed.</target>
             </trans-unit>
+            <trans-unit id="dashboard.error.unsupported_format">
+              <source>dashboard.error.unsupported_format</source>
+              <target>"{name}": your browser cannot convert this format. Please save the photo as JPG and upload it again.</target>
+            </trans-unit>
             <trans-unit id="dashboard.error.upload_failed">
                 <source>dashboard.error.upload_failed</source>
                 <target>Error uploading {name}</target>

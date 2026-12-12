@@ -35,6 +35,9 @@ export default class extends Controller {
     minWidth: Number,
     minHeight: Number,
     allowedMimeTypes: Array,
+    // Picked images are converted to JPEG of at most this size (longest side) before the upload
+    maxImageSize: { type: Number, default: 3000 },
+    imageQuality: { type: Number, default: 0.85 },
     translations: Object,
     badgeText: { type: String, default: "Hauptbild" },
   };
@@ -159,49 +162,48 @@ export default class extends Controller {
 
   // --- Core Logic: Validation & Upload ---
 
-  getImageDimensions(file) {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        const dimensions = { width: img.width, height: img.height };
-        URL.revokeObjectURL(img.src); // Speicher freigeben
-        resolve(dimensions);
-      };
-      img.src = URL.createObjectURL(file);
-    });
+  /**
+   * True for files that may be an image the browser can decode. HEIC/HEIF files often arrive
+   * without a MIME type (e.g. Chrome on Windows), so the file extension is checked as well.
+   */
+  isImageCandidate(file) {
+    return (
+      file.type.startsWith("image/") ||
+      /\.(heic|heif|jpe?g|png|webp|gif|avif)$/i.test(file.name)
+    );
   }
 
   /**
-   * Validiert eine einzelne Datei (ICU Syntax: {name}, {type}, etc.)
+   * Validates the file that will actually be uploaded, i.e. the converted JPEG
+   * (ICU placeholders: {name}, {type}, {size}, {limit}).
+   *
+   * @param {File} file the converted file
+   * @param {string} originalName name of the file the user picked, shown in messages
    */
-  validateFile(file) {
+  validateFile(file, originalName = file.name) {
     const t = this.translationsValue || {};
 
-    // 1. MIME-Type Check
+    // 1. MIME type check
     if (
       this.hasAllowedMimeTypesValue &&
       this.allowedMimeTypesValue.length > 0
     ) {
       if (!this.allowedMimeTypesValue.includes(file.type)) {
-        const typeToShow = file.type || "Unbekannt";
-        const msg = t.errorFileType
-          ? t.errorFileType.replace("{type}", typeToShow)
-          : `Dateityp ${typeToShow} ist nicht erlaubt.`;
-        this.showError(msg);
+        this.showFileTypeError(file.type);
         return false;
       }
     }
 
-    // 2. File Size Check
+    // 2. File size check
     if (this.maxFileSizeValue > 0) {
       const sizeInMb = file.size / (1024 * 1024);
       if (sizeInMb > this.maxFileSizeValue) {
         const msg = t.errorFileSize
           ? t.errorFileSize
-              .replace("{name}", file.name)
+              .replace("{name}", originalName)
               .replace("{size}", sizeInMb.toFixed(1))
               .replace("{limit}", this.maxFileSizeValue)
-          : `Datei "${file.name}" ist zu groß`;
+          : `File "${originalName}" is too large.`;
         this.showError(msg);
         return false;
       }
@@ -209,14 +211,26 @@ export default class extends Controller {
     return true;
   }
 
+  showFileTypeError(type) {
+    const t = this.translationsValue || {};
+    const typeToShow = type || "?";
+    this.showError(
+      t.errorFileType
+        ? t.errorFileType.replace("{type}", typeToShow)
+        : `File type ${typeToShow} is not allowed.`,
+    );
+  }
+
   /**
-   * Hauptmethode für den Datei-Upload
+   * Main upload flow: every image is first decoded, scaled down and converted to JPEG in the
+   * browser; only the result is validated (type, size) and uploaded. Large camera photos and
+   * HEIC/HEIF files from iPhones therefore pass, as long as the browser can decode them.
    */
   async handleFiles(files) {
     const fileArray = Array.from(files);
     const t = this.translationsValue || {};
 
-    // 1. Batch-Validierung: Maximale Anzahl Bilder
+    // 1. Batch validation: maximum number of images
     const currentCount =
       this.previewListTarget.querySelectorAll(".kmm-photo-item").length;
     if (
@@ -230,41 +244,62 @@ export default class extends Controller {
       return;
     }
 
-    // 2. Einzelverarbeitung
+    // 2. One file at a time
     for (const file of fileArray) {
-      // A. Schnelle Validierung (Mime/Size)
-      if (!this.validateFile(file)) continue;
+      // A. Only images can be converted
+      if (!this.isImageCandidate(file)) {
+        this.showFileTypeError(file.type);
+        continue;
+      }
 
-      // B. Platzhalter erstellen (da ab hier asynchrone Arbeit beginnt)
+      // B. Placeholder (asynchronous work starts here)
       const tempId = Math.random().toString(36).substring(7);
       this.createLoadingPlaceholder(tempId);
 
       try {
-        // C. Auflösungs-Check (nur für Bilder)
-        if (file.type.startsWith("image/")) {
-          const dimensions = await this.getImageDimensions(file);
+        // C. Decode, scale down and convert to JPEG
+        let converted;
+        try {
+          converted = await this.convertToJpeg(
+            file,
+            this.maxImageSizeValue,
+            this.imageQualityValue,
+          );
+        } catch (err) {
+          console.warn("Image could not be decoded:", file.name, err);
+          this.removePlaceholder(tempId);
+          this.showError(
+            t.errorUnsupportedFormat
+              ? t.errorUnsupportedFormat.replace("{name}", file.name)
+              : `"${file.name}": your browser cannot convert this format. Please save the photo as JPG.`,
+          );
+          continue;
+        }
 
-          if (this.minWidthValue > 0 || this.minHeightValue > 0) {
-            if (
-              dimensions.width < this.minWidthValue ||
-              dimensions.height < this.minHeightValue
-            ) {
-              const msg =
-                t.errorMinResolution ||
-                `Bild zu klein (min. ${this.minWidthValue}x${this.minHeightValue})`;
-              this.showError(msg);
-              this.removePlaceholder(tempId);
-              continue;
-            }
+        // D. Resolution check on the original (correctly oriented) dimensions
+        if (this.minWidthValue > 0 || this.minHeightValue > 0) {
+          if (
+            converted.width < this.minWidthValue ||
+            converted.height < this.minHeightValue
+          ) {
+            const msg =
+              t.errorMinResolution ||
+              `Bild zu klein (min. ${this.minWidthValue}x${this.minHeightValue})`;
+            this.showError(msg);
+            this.removePlaceholder(tempId);
+            continue;
           }
         }
 
-        // D. Kompression
-        const compressedFile = await this.compressImage(file, 1920, 0.8);
+        // E. Type and size of the file that is actually uploaded
+        if (!this.validateFile(converted.file, file.name)) {
+          this.removePlaceholder(tempId);
+          continue;
+        }
 
-        // E. FormData & Upload
+        // F. FormData & upload
         const formData = new FormData();
-        formData.append("file", compressedFile);
+        formData.append("file", converted.file);
         formData.append("context", this.contextValue);
         formData.append("autoSave", this.autoSaveValue ? "1" : "0");
         if (!this.autoSaveValue) formData.append("tempKey", this.tempKeyValue);
@@ -447,40 +482,93 @@ export default class extends Controller {
     document.getElementById(`temp-${tempId}`)?.remove();
   }
 
-  async compressImage(file, maxWidth, quality) {
-    if (!file.type.startsWith("image/")) return file; // Nur Bilder komprimieren
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = (e) => {
-        const img = new Image();
-        img.src = e.target.result;
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          let width = img.width,
-            height = img.height;
-          if (width > maxWidth) {
-            height *= maxWidth / width;
-            width = maxWidth;
-          }
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, width, height);
-          canvas.toBlob(
-            (blob) => {
-              resolve(
-                new File([blob], file.name.replace(/\.[^/.]+$/, "") + ".jpg", {
-                  type: "image/jpeg",
-                }),
-              );
-            },
-            "image/jpeg",
-            quality,
-          );
+  /**
+   * Decodes an image with its EXIF orientation applied. createImageBitmap with
+   * imageOrientation "from-image" is tried first; browsers that reject the option or the
+   * format fall back to an <img>, which applies the orientation by default as well.
+   * Rejects when the browser cannot decode the file (e.g. HEIC in Chrome on Windows).
+   *
+   * @returns {Promise<{source: CanvasImageSource, width: number, height: number, release: Function}>}
+   */
+  async decodeImage(file) {
+    if (typeof window.createImageBitmap === "function") {
+      try {
+        const bitmap = await window.createImageBitmap(file, {
+          imageOrientation: "from-image",
+        });
+        return {
+          source: bitmap,
+          width: bitmap.width,
+          height: bitmap.height,
+          release: () => bitmap.close?.(),
         };
+      } catch (err) {
+        // Fall back to <img> below.
+      }
+    }
+
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = () => reject(new Error("Image could not be decoded."));
+        img.src = url;
+      });
+      if (!img.naturalWidth || !img.naturalHeight) {
+        throw new Error("Image has no dimensions.");
+      }
+      return {
+        source: img,
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+        release: () => URL.revokeObjectURL(url),
       };
-    });
+    } catch (err) {
+      URL.revokeObjectURL(url);
+      throw err;
+    }
+  }
+
+  /**
+   * Converts an image to JPEG, scaled down to maxSize on the longest side (never up). Transparent areas become
+   * white. The result carries no EXIF data: the orientation is baked into the pixels.
+   *
+   * @returns {Promise<{file: File, width: number, height: number}>} width/height of the original
+   */
+  async convertToJpeg(file, maxSize, quality) {
+    const image = await this.decodeImage(file);
+    const canvas = document.createElement("canvas");
+    try {
+      const scale = Math.min(
+        1,
+        maxSize / Math.max(image.width, image.height),
+      );
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image.source, 0, 0, canvas.width, canvas.height);
+
+      const blob = await new Promise((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", quality),
+      );
+      if (!blob) throw new Error("Canvas could not be encoded.");
+
+      const baseName = file.name.replace(/\.[^/.]+$/, "") || "image";
+      return {
+        file: new File([blob], `${baseName}.jpg`, { type: "image/jpeg" }),
+        width: image.width,
+        height: image.height,
+      };
+    } finally {
+      image.release();
+      // Free the canvas memory right away (iOS Safari has a tight total canvas budget).
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
 
   // --- Modal (Edit) ---
