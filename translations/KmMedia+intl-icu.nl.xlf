@@ -34,6 +34,10 @@
                 <source>dashboard.error.file_type</source>
                 <target>Bestandstype "{type}" is niet toegestaan.</target>
             </trans-unit>
+            <trans-unit id="dashboard.error.unsupported_format">
+              <source>dashboard.error.unsupported_format</source>
+              <target>"{name}": je browser kan dit formaat niet omzetten. Sla de foto op als JPG en upload hem opnieuw.</target>
+            </trans-unit>
             <trans-unit id="dashboard.error.upload_failed">
                 <source>dashboard.error.upload_failed</source>
                 <target>Fout beim uploaden van {name}</target>

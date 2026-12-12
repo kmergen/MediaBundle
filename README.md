@@ -64,6 +64,11 @@ Further protections:
 - Uploads must be real images of an allowed MIME type (detected from the content). The file name
   is slugged, the extension is derived from the MIME type and the `context` parameter may only
   contain `a-z`, `0-9`, `_` and `-`.
+- The dashboard converts every picked image to JPEG in the browser before uploading it (at most
+  1920 px wide, quality 0.8, EXIF orientation applied, metadata dropped). Type and size limits
+  apply to that JPEG, so large camera photos and HEIC/HEIF files from iPhones are accepted as long
+  as the browser can decode them; otherwise the user is asked to save the photo as JPG. Keep
+  `image/jpeg` in `allowed_mime_types`.
 - Image variants are limited to the actions `resize`, `crop` and `compositeBlur` with sane sizes.
 
 Also make sure your web server never executes or serves scripts from `public/uploads`, e.g. for

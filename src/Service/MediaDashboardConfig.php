@@ -99,6 +99,7 @@ class MediaDashboardConfig
             ),
             'errorFileSize' => $this->translator->trans('dashboard.error.file_size', [], 'KmMedia'),
             'errorFileType' => $this->translator->trans('dashboard.error.file_type', [], 'KmMedia'),
+            'errorUnsupportedFormat' => $this->translator->trans('dashboard.error.unsupported_format', [], 'KmMedia'),
             'errorMinResolution' => $this->translator->trans(
                 'dashboard.error.min_resolution',
                 ['width' => $settings['minWidth'], 'height' => $settings['minHeight']],
