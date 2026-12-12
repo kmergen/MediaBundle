@@ -60,7 +60,7 @@ class MediaDashboardConfig
             'allowedMimeTypes'  => ['image/jpeg', 'image/png', 'image/webp'],
             // Images are converted in the browser to a JPEG of at most this size (longest side, px)
             // and quality before the upload; the result is the stored original.
-            'maxImageSize'  => 3000,
+            'maxImageSize'  => 2560,
             'imageQuality'  => 0.85,
             'autoSave'      => false,
             'compact' => false,
