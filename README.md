@@ -65,7 +65,8 @@ Further protections:
   is slugged, the extension is derived from the MIME type and the `context` parameter may only
   contain `a-z`, `0-9`, `_` and `-`.
 - The dashboard converts every picked image to JPEG in the browser before uploading it (at most
-  1920 px wide, quality 0.8, EXIF orientation applied, metadata dropped). Type and size limits
+  3000 px on the longest side, quality 0.85, EXIF orientation applied, metadata dropped; change
+  with the dashboard options `maxImageSize` and `imageQuality`). Type and size limits
   apply to that JPEG, so large camera photos and HEIC/HEIF files from iPhones are accepted as long
   as the browser can decode them; otherwise the user is asked to save the photo as JPG. Keep
   `image/jpeg` in `allowed_mime_types`.

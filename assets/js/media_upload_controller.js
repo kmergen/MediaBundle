@@ -35,6 +35,9 @@ export default class extends Controller {
     minWidth: Number,
     minHeight: Number,
     allowedMimeTypes: Array,
+    // Picked images are converted to JPEG of at most this size (longest side) before the upload
+    maxImageSize: { type: Number, default: 3000 },
+    imageQuality: { type: Number, default: 0.85 },
     translations: Object,
     badgeText: { type: String, default: "Hauptbild" },
   };
@@ -257,7 +260,11 @@ export default class extends Controller {
         // C. Decode, scale down and convert to JPEG
         let converted;
         try {
-          converted = await this.convertToJpeg(file, 1920, 0.8);
+          converted = await this.convertToJpeg(
+            file,
+            this.maxImageSizeValue,
+            this.imageQualityValue,
+          );
         } catch (err) {
           console.warn("Image could not be decoded:", file.name, err);
           this.removePlaceholder(tempId);
@@ -524,16 +531,19 @@ export default class extends Controller {
   }
 
   /**
-   * Converts an image to JPEG, scaled down to maxWidth (never up). Transparent areas become
+   * Converts an image to JPEG, scaled down to maxSize on the longest side (never up). Transparent areas become
    * white. The result carries no EXIF data: the orientation is baked into the pixels.
    *
    * @returns {Promise<{file: File, width: number, height: number}>} width/height of the original
    */
-  async convertToJpeg(file, maxWidth, quality) {
+  async convertToJpeg(file, maxSize, quality) {
     const image = await this.decodeImage(file);
     const canvas = document.createElement("canvas");
     try {
-      const scale = Math.min(1, maxWidth / image.width);
+      const scale = Math.min(
+        1,
+        maxSize / Math.max(image.width, image.height),
+      );
       canvas.width = Math.max(1, Math.round(image.width * scale));
       canvas.height = Math.max(1, Math.round(image.height * scale));
 
