@@ -36,7 +36,7 @@ export default class extends Controller {
     minHeight: Number,
     allowedMimeTypes: Array,
     // Picked images are converted to JPEG of at most this size (longest side) before the upload
-    maxImageSize: { type: Number, default: 3000 },
+    maxImageSize: { type: Number, default: 2560 },
     imageQuality: { type: Number, default: 0.85 },
     translations: Object,
     badgeText: { type: String, default: "Hauptbild" },
