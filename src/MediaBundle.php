@@ -16,7 +16,6 @@ class MediaBundle extends AbstractBundle
     // @formatter:off
     $definition->rootNode()
       ->children()
-         ->scalarNode('phrase')->defaultValue('Hallo Ihr da')->end()
          // Role that may manage all media. Applications can grant more with their own voter
          // for MediaAlbumVoter::MANAGE (e.g. the owner of an album).
          ->scalarNode('manage_role')->defaultValue('ROLE_ADMIN')->cannotBeEmpty()->end()
@@ -42,7 +41,6 @@ class MediaBundle extends AbstractBundle
 
     // you can also add or replace parameters and services
     $container->parameters()
-      ->set('media.phrase', $config['phrase'])
       ->set('kmergen_media.manage_role', $config['manage_role'])
       ->set('kmergen_media.upload.max_file_size', $config['upload']['max_file_size'])
       ->set('kmergen_media.upload.allowed_mime_types', $config['upload']['allowed_mime_types']);
